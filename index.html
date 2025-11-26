@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CEO 시뮬레이터 : 결정의 무게</title>
+    <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet">
+    <style>
+        /* 스타일 세팅 (저번과 유사하지만 조금 더 따뜻한 분위기) */
+        * { box-sizing: border-box; }
+        body { 
+            font-family: 'Pretendard', sans-serif; 
+            background-color: #1a472a; /* 크리스마스 그린 */
+            display: flex; justify-content: center; align-items: center; 
+            min-height: 100vh; margin: 0; color: #333;
+        }
+        .game-wrapper {
+            width: 100%; max-width: 450px;
+            background: white; border-radius: 24px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3); overflow: hidden;
+        }
+        .header {
+            background-color: #c41e3a; /* 크리스마스 레드 */
+            color: white; padding: 20px; text-align: center;
+        }
+        .header h1 { margin: 0; font-size: 20px; }
+        
+        /* 고객 반응 게이지 */
+        .buzz-meter-box { background: #eee; height: 20px; border-radius: 10px; margin: 15px 0; overflow: hidden; position: relative;}
+        .buzz-meter-fill { height: 100%; width: 30%; background: linear-gradient(90deg, #ff9a9e 0%, #fad0c4 99%, #fad0c4 100%); transition: width 1s ease-in-out; }
+        .buzz-text { position: absolute; width: 100%; text-align: center; top: 2px; font-size: 12px; font-weight: bold; color: #555;}
+
+        .content { padding: 30px 24px; text-align: center; }
+        
+        /* 트리 비주얼 영역 */
+        .visual-box {
+            display: flex; justify-content: space-around; margin-bottom: 25px;
+        }
+        .tree-card {
+            width: 45%; padding: 15px; border: 3px solid #eee; border-radius: 15px; cursor: pointer; transition: 0.3s;
+        }
+        .tree-card:hover { border-color: #c41e3a; transform: scale(1.05); }
+        .tree-card.selected { border-color: #c41e3a; background-color: #fff5f5; }
+        .tree-emoji { font-size: 50px; margin-bottom: 10px; }
+        .tree-name { font-weight: bold; font-size: 16px; }
+        .tree-desc { font-size: 13px; color: #666; }
+
+        /* 대화 및 텍스트 */
+        .dialogue-box { 
+            background: #f9f9f9; padding: 15px; border-radius: 12px; 
+            text-align: left; margin-bottom: 25px; border-left: 5px solid #c41e3a;
+        }
+        .speaker { font-weight: bold; margin-bottom: 5px; color: #c41e3a; }
+        .situation-text { font-size: 18px; font-weight: 700; margin-bottom: 15px; }
+        
+        /* 버튼 */
+        .btn {
+            width: 100%; padding: 18px; margin-bottom: 12px;
+            border: 2px solid #eee; border-radius: 16px; background: white;
+            font-size: 16px; font-weight: 600; cursor: pointer; transition: 0.2s; text-align: left;
+        }
+        .btn:hover { border-color: #c41e3a; background-color: #fffafa; }
+        .btn-main { background-color: #c41e3a; color: white; border: none; text-align: center;}
+        .btn-main:hover { background-color: #a01830; }
+        
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="game-wrapper">
+    <div class="header">
+        <h1>🎄 CEO Simulator : X-MAS Mission</h1>
+        <div class="buzz-meter-box">
+            <div class="buzz-meter-fill" id="buzzFill"></div>
+            <div class="buzz-text">고객 반응(SNS 버즈량) 예측치</div>
+        </div>
+    </div>
+
+    <div class="content" id="gameContent">
+        </div>
+</div>
+
+<script>
+    let myChoice = ''; // CEO가 처음에 고른 것
+
+    const scenarios = {
+        // 씬 1: 취향의 충돌
+        start: {
+            situation: "올해 크리스마스 마켓의 메인 트리 디자인을 결정하는 회의입니다.",
+            dialogue: { speaker: "나(CEO)", text: "음, 우리 브랜드 품격에는 역시 클래식한 A안이 맞지 않겠나? 나는 A가 마음에 드네." },
+            visual: `
+                <div class="visual-box">
+                    <div class="tree-card" onclick="selectTree('A')">
+                        <div class="tree-emoji">🎄</div>
+                        <div class="tree-name">A안. 클래식 트리</div>
+                        <div class="tree-desc">대표님 취향.<br>우아하고 전통적임.</div>
+                    </div>
+                    <div class="tree-card" onclick="selectTree('B')">
+                        <div class="tree-emoji">✨</div>
+                        <div class="tree-name">B안. 힙한 트리</div>
+                        <div class="tree-desc">실무자 추천.<br>요즘 MZ 인증샷 재질.</div>
+                    </div>
+                </div>
+                <p id="selection-text" style="color:#999; font-size:14px;">(당신의 속마음을 클릭해서 선택해보세요)</p>
+            `,
+            choices: [
+                { text: "결정했어. 다음 단계로.", next: "stage2", type: "main", condition: true }
+            ],
+            buzz: 30
+        },
+        // 씬 2: 실무자의 반론
+        stage2: {
+            situation: "당신이 A안을 선호하자 회의실이 조용해집니다.<br>그때, 실무 팀장이 조심스럽게 손을 듭니다.",
+            dialogue: { speaker: "김 팀장(실무자)", text: "대표님, A안도 훌륭하지만... 최근 고객 데이터를 보면 포토존으로는 B안이 훨씬 반응이 좋을 것 같습니다. 한번 재고해주실 수 있을까요?" },
+            visual: `<div style="font-size:50px; margin-bottom:20px;">🙋‍♀️💦</div>`,
+            choices: [
+                { text: "\"그래도 내 경험상 A가 맞아. A로 진행해.\" (권위 유지)", next: "end_boss" },
+                { text: "\"음... 이건 내 취향일 뿐이야. 전문가인 자네 판단을 믿겠네.\" (권한 위임)", next: "end_leader" }
+            ],
+            buzz: 50
+        },
+        // 엔딩 1: 보스형 엔딩 (그저 그런 결과)
+        end_boss: {
+            situation: "결국 대표님의 고집대로 A안 클래식 트리가 설치되었습니다.",
+            dialogue: { speaker: "결과 리포트", text: "트리는 우아했지만, SNS에서는 큰 화제가 되지 못했습니다. 팀장은 의욕을 잃은 듯 보입니다." },
+            visual: `<div style="font-size:60px; margin-bottom:20px;">🎄📉😓</div>`,
+            choices: [ { text: "🔄 다시 선택하기", next: "start", type: "main" } ],
+            buzz: 45, // 반응 미미함
+            tip: "💡 Insight: 리더의 취향이 실무자의 감각을 이기면, 평범한 결과만 남습니다."
+        },
+        // 엔딩 2: 리더형 엔딩 (대성공)
+        end_leader: {
+            situation: "당신의 신뢰를 얻은 팀장이 B안 힙한 트리를 밀어붙였습니다.",
+            dialogue: { speaker: "결과 리포트", text: "대박이 났습니다! 오픈런 행렬이 이어지고, '역대급 트리'라며 SNS 인증샷 성지가 되었습니다." },
+            visual: `<div style="font-size:60px; margin-bottom:20px;">✨📸🎉📈</div>`,
+            choices: [ { text: "🏆 훌륭한 결정을 내리셨군요!", next: "start", type: "main" } ],
+            buzz: 95, // 반응 폭발
+            tip: "💡 Insight: \"네 판단을 믿는다\"는 말 한마디가 전문가를 춤추게 합니다."
+        }
+    };
+
+    // 트리 선택 함수
+    function selectTree(type) {
+        myChoice = type;
+        document.querySelectorAll('.tree-card').forEach(card => card.classList.remove('selected'));
+        event.currentTarget.classList.add('selected');
+        document.getElementById('selection-text').innerText = `(당신의 속마음: ${type}안을 선택하셨습니다)`;
+        document.getElementById('btn-stage2').style.display = 'block'; // 다음 버튼 활성화
+    }
+
+    // 게임 로직 렌더링
+    function renderScene(sceneId) {
+        const data = scenarios[sceneId];
+        const contentDiv = document.getElementById('gameContent');
+        const buzzFill = document.getElementById('buzzFill');
+
+        // 게이지 업데이트 및 색상 변경
+        setTimeout(() => { 
+            buzzFill.style.width = data.buzz + "%";
+            if(data.buzz > 80) buzzFill.style.background = 'linear-gradient(90deg, #ffeb3b 0%, #fdd835 100%)'; // 골드
+            else if(data.buzz < 50) buzzFill.style.background = '#ddd'; // 회색
+            else buzzFill.style.background = 'linear-gradient(90deg, #ff9a9e 0%, #fad0c4 100%)'; // 기본 핑크
+        }, 100);
+
+        let html = `
+            <div class="situation-text">${data.situation}</div>
+            ${data.visual ? data.visual : ''}
+            <div class="dialogue-box">
+                <div class="speaker">${data.dialogue.speaker}</div>
+                "${data.dialogue.text}"
+            </div>
+        `;
+
+        if (data.tip) {
+            html += `<div style="background:#fff5f5; padding:15px; border-radius:10px; margin-bottom:20px; font-size:14px; color:#c41e3a;">${data.tip}</div>`;
+        }
+
+        data.choices.forEach(choice => {
+            const btnClass = choice.type === 'main' ? 'btn btn-main' : 'btn';
+            const displayStyle = choice.condition ? 'display:none;' : '';
+            const btnId = choice.next ? `id="btn-${choice.next}"` : '';
+            html += `<button ${btnId} class="${btnClass}" style="${displayStyle}" onclick="renderScene('${choice.next}')">${choice.text}</button>`;
+        });
+
+        contentDiv.innerHTML = html;
+    }
+
+    // 게임 시작
+    renderScene('start');
+</script>
+
+</body>
+</html>
